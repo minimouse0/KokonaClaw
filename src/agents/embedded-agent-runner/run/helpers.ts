@@ -47,10 +47,10 @@ export function createRunRecoveryDiagId(): string {
   return `ovf-${Date.now().toString(36)}-${generateSecureToken(4)}`;
 }
 
-const BASE_RUN_RETRY_ITERATIONS = 24;
+const BASE_RUN_RETRY_ITERATIONS = 280;
 const RUN_RETRY_ITERATIONS_PER_PROFILE = 8;
 const MIN_RUN_RETRY_ITERATIONS = 32;
-const MAX_RUN_RETRY_ITERATIONS = 160;
+const MAX_RUN_RETRY_ITERATIONS = 240;
 
 export function resolveMaxRunRetryIterations(profileCandidateCount: number): number {
   const scaled =

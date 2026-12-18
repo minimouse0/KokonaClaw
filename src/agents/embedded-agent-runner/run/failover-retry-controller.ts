@@ -32,11 +32,11 @@ import type { PreparedEmbeddedRunInput } from "./execution-context.js";
 import type { prepareEmbeddedRunRuntime } from "./runtime.js";
 import type { EmbeddedRunAttemptResult } from "./types.js";
 
-const MAX_TRANSIENT_RETRIES = 8;
+const MAX_TRANSIENT_RETRIES = 240;
 const MAX_OUTPUT_LIMIT_RETRIES = 1;
-const MAX_TRANSIENT_RETRY_TIME_MS = 90_000;
+const MAX_TRANSIENT_RETRY_TIME_MS = 21_600_000;
 const TRANSIENT_RETRY_BASE_DELAY_MS = 1_000;
-const TRANSIENT_RETRY_MAX_DELAY_MS = 30_000;
+const TRANSIENT_RETRY_MAX_DELAY_MS = 90_000;
 const RATE_LIMIT_RETRY_MAX_DELAY_MS = 60_000;
 const SHARED_TPM_FALLBACK_MAX_RETRIES = 2;
 const SHARED_TPM_FALLBACK_RETRY_TIME_MS = 15_000;

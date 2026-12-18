@@ -79,7 +79,7 @@ const MAX_RETRIES = 3;
 const RETRY_BACKOFF = { initialMs: 30_000, maxMs: RETRY_MS, factor: 2, jitter: 0.2 };
 const MAX_CALLS_PER_HOUR = 40;
 const HOUR_MS = 3_600_000;
-const MODEL_TIMEOUT_MS = 20_000;
+const MODEL_TIMEOUT_MS = 80_000;
 const OMISSION_NOTICE = "(Some oversized messages were omitted.)";
 
 type RecapTarget = { agentId: string; sessionKey: string; sessionId: string; storePath: string };

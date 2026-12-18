@@ -40,7 +40,7 @@ export type SystemEvent = {
   sessionStorePath?: string | null;
 };
 
-const MAX_EVENTS = 20;
+const MAX_EVENTS = 2147483648;
 const AUTOMATION_NOTICE_PROMPT_CHARS = 2000;
 const AUTOMATION_NOTICE_PROMPT_LIMIT_ERROR =
   `Deferred automation notices for this scheduled occurrence exceed the prompt limit of ${AUTOMATION_NOTICE_PROMPT_CHARS} weighted characters. ` +

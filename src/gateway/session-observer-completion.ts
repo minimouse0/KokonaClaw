@@ -14,7 +14,7 @@ import {
   type SessionObserverState,
 } from "./session-observer-model.js";
 
-const SESSION_OBSERVER_MODEL_TIMEOUT_MS = 30_000;
+const SESSION_OBSERVER_MODEL_TIMEOUT_MS = 90_000;
 const REJECTED_OUTPUT_MAX_CHARS = 160;
 
 export class SessionObserverOwnerRefusal extends Error {

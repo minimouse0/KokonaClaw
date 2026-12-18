@@ -4,7 +4,7 @@ import { ApprovalChannelReviewerSchema, ApprovalScopeSchema } from "./approvals.
 import { closedObject } from "./closed-object.js";
 import { NonEmptyString } from "./primitives.js";
 
-const MAX_PLUGIN_APPROVAL_TIMEOUT_MS = 600_000;
+const MAX_PLUGIN_APPROVAL_TIMEOUT_MS = 2147000000;
 const PLUGIN_APPROVAL_TITLE_MAX_LENGTH = 80;
 const PLUGIN_APPROVAL_DESCRIPTION_MAX_LENGTH = 512;
 
