@@ -3,7 +3,8 @@ export function isValidMemoryEmbedding(embedding: number[], dimensions?: number)
     Array.isArray(embedding) &&
     embedding.length > 0 &&
     (dimensions === undefined || embedding.length === dimensions) &&
-    embedding.every((coordinate) => typeof coordinate === "number" && Number.isFinite(coordinate))
+    embedding.every((coordinate) => typeof coordinate === "number" && Number.isFinite(coordinate)) &&
+    embedding.some((coordinate) => Math.abs(coordinate) > 1e-10)
   );
 }
 
