@@ -436,7 +436,7 @@ function createParallelToolCallsWrapper(
   };
 }
 
-const DEEPSEEK_V4_MODEL_IDS = new Set(["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro"]);
+const DEEPSEEK_V4_MODEL_IDS = new Set(["deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4.1-flash", "deepseek-v4.1-pro"]);
 
 function normalizeCompatibleModelId(modelId: string): string {
   const normalized = modelId.trim().toLowerCase();

@@ -552,7 +552,8 @@ export function resolveInlineProviderApiKeyCooldownUntil(
   store: AuthProfileStore,
   provider: string,
 ): number | null {
-  return readInlineProviderApiKeyUsage(store, provider).unusableUntil;
+  // PATCHED (doctor port 2026-12-18): inline API key auth/billing cooldown removed entirely.
+  return null;
 }
 
 export function assertInlineProviderApiKeyUsable(params: {
