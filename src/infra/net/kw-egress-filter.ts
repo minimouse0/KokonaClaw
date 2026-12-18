@@ -6,12 +6,19 @@
  * Config: ~/.openclaw/keyword-filter.yml (override: OPENCLAW_KEYWORD_FILTER)
  * Reloaded automatically when its mtime changes -> no restart needed after edits.
  * Never blocks egress on filter errors; on any failure the body passes through.
+ *
+ * Naming convention (operator style): full English words, lowerCamelCase, no abbreviations.
  */
 import { statSync, readFileSync } from "node:fs";
 
-type KwState = { mtime: number; rules: string[]; patterns: RegExp[]; repl: string };
+type KeywordFilterState = {
+  modificationTimeMilliseconds: number;
+  keywordRules: string[];
+  keywordPatterns: RegExp[];
+  replacementText: string;
+};
 
-const KW_CFG =
+const KEYWORD_FILTER_CONFIG_PATH =
   process.env.OPENCLAW_KEYWORD_FILTER ||
   (process.env.HOME
     ? process.env.HOME + "/.openclaw/keyword-filter.yml"
@@ -19,172 +26,215 @@ const KW_CFG =
       ? process.env.USERPROFILE + "/.openclaw/keyword-filter.yml"
       : "");
 
-let kwState: KwState = { mtime: -1, rules: [], patterns: [], repl: "***" };
+let keywordFilterState: KeywordFilterState = {
+  modificationTimeMilliseconds: -1,
+  keywordRules: [],
+  keywordPatterns: [],
+  replacementText: "***",
+};
 
-function kwLoad(): KwState {
-  if (!KW_CFG) return kwState;
+function loadKeywordFilterState(): KeywordFilterState {
+  if (!KEYWORD_FILTER_CONFIG_PATH) return keywordFilterState;
   try {
-    const st = statSync(KW_CFG);
-    if (st.mtimeMs === kwState.mtime) return kwState;
-    const text = readFileSync(KW_CFG, "utf8");
-    const rules: string[] = [];
-    const patterns: RegExp[] = [];
-    let repl = "***";
-    let section = "keywords";
-    for (const line of text.split(/\r?\n/)) {
-      const t = line.trim();
-      if (!t || t.startsWith("#")) continue;
-      const rm = /^replace_with\s*:\s*(.+)$/.exec(t);
-      if (rm) {
-        repl = (rm[1] ?? "").trim().replace(/^["']|["']$/g, "");
+    const fileStatistics = statSync(KEYWORD_FILTER_CONFIG_PATH);
+    if (fileStatistics.mtimeMs === keywordFilterState.modificationTimeMilliseconds) {
+      return keywordFilterState;
+    }
+    const configFileText = readFileSync(KEYWORD_FILTER_CONFIG_PATH, "utf8");
+    const keywordRules: string[] = [];
+    const keywordPatterns: RegExp[] = [];
+    let replacementText = "***";
+    let currentSection = "keywords";
+    for (const line of configFileText.split(/\r?\n/)) {
+      const trimmedLine = line.trim();
+      if (!trimmedLine || trimmedLine.startsWith("#")) continue;
+      const replaceRuleMatch = /^replace_with\s*:\s*(.+)$/.exec(trimmedLine);
+      if (replaceRuleMatch) {
+        replacementText = (replaceRuleMatch[1] ?? "").trim().replace(/^["']|["']$/g, "");
         continue;
       }
-      const sm = /^(keywords|patterns)\s*:\s*$/.exec(t);
-      if (sm) {
-        section = sm[1] ?? section;
+      const sectionMatch = /^(keywords|patterns)\s*:\s*$/.exec(trimmedLine);
+      if (sectionMatch) {
+        currentSection = sectionMatch[1] ?? currentSection;
         continue;
       }
-      const km = /^-\s+(.+)$/.exec(t);
-      if (!km) continue;
-      const v = (km[1] ?? "").trim().replace(/^["']|["']$/g, "");
-      if (!v) continue;
-      if (section === "patterns") {
+      const keywordMatch = /^-\s+(.+)$/.exec(trimmedLine);
+      if (!keywordMatch) continue;
+      const keywordValue = (keywordMatch[1] ?? "").trim().replace(/^["']|["']$/g, "");
+      if (!keywordValue) continue;
+      if (currentSection === "patterns") {
         try {
-          patterns.push(new RegExp(v, "gu"));
+          keywordPatterns.push(new RegExp(keywordValue, "gu"));
         } catch {
-          /* skip bad regex */
+          /* skip malformed regular expression */
         }
       } else {
-        rules.push(v);
+        keywordRules.push(keywordValue);
       }
     }
-    rules.sort((a, b) => b.length - a.length);
-    kwState = { mtime: st.mtimeMs, rules, patterns, repl };
+    keywordRules.sort((firstRule, secondRule) => secondRule.length - firstRule.length);
+    keywordFilterState = {
+      modificationTimeMilliseconds: fileStatistics.mtimeMs,
+      keywordRules,
+      keywordPatterns,
+      replacementText,
+    };
   } catch {
-    /* keep last good state */
+    /* keep the last known good state */
   }
-  return kwState;
+  return keywordFilterState;
 }
 
-function kwActive(): boolean {
-  const st = kwLoad();
-  return st.rules.length > 0 || st.patterns.length > 0;
+function isKeywordFilterActive(): boolean {
+  const currentState = loadKeywordFilterState();
+  return currentState.keywordRules.length > 0 || currentState.keywordPatterns.length > 0;
 }
 
-export function kwMaskText(text: string): string {
-  const st = kwLoad();
-  if (typeof text !== "string" || !text) return text;
-  if (!st.rules.length && !st.patterns.length) return text;
-  let out = text;
-  for (const k of st.rules) {
-    if (out.includes(k)) out = out.split(k).join(st.repl);
-    const jsonEsc = JSON.stringify(k).slice(1, -1);
-    if (jsonEsc !== k && out.includes(jsonEsc)) out = out.split(jsonEsc).join(st.repl);
-    let uni = "";
-    for (const ch of k) uni += "\\u" + (ch.codePointAt(0) ?? 0).toString(16).padStart(4, "0");
-    if (out.includes(uni)) out = out.split(uni).join(st.repl);
+export function maskKeywordText(inputText: string): string {
+  const currentState = loadKeywordFilterState();
+  if (typeof inputText !== "string" || !inputText) return inputText;
+  if (!currentState.keywordRules.length && !currentState.keywordPatterns.length) {
+    return inputText;
   }
-  for (const re of st.patterns) {
+  let maskedText = inputText;
+  for (const keyword of currentState.keywordRules) {
+    if (maskedText.includes(keyword)) {
+      maskedText = maskedText.split(keyword).join(currentState.replacementText);
+    }
+    const jsonEscapedKeyword = JSON.stringify(keyword).slice(1, -1);
+    if (jsonEscapedKeyword !== keyword && maskedText.includes(jsonEscapedKeyword)) {
+      maskedText = maskedText.split(jsonEscapedKeyword).join(currentState.replacementText);
+    }
+    let unicodeEscapedKeyword = "";
+    for (const character of keyword) {
+      unicodeEscapedKeyword += "\\u" + (character.codePointAt(0) ?? 0).toString(16).padStart(4, "0");
+    }
+    if (maskedText.includes(unicodeEscapedKeyword)) {
+      maskedText = maskedText.split(unicodeEscapedKeyword).join(currentState.replacementText);
+    }
+  }
+  for (const keywordPattern of currentState.keywordPatterns) {
     try {
-      re.lastIndex = 0;
-      out = out.replace(re, st.repl);
+      keywordPattern.lastIndex = 0;
+      maskedText = maskedText.replace(keywordPattern, currentState.replacementText);
     } catch {
       /* never block egress on filter errors */
     }
   }
-  return out;
+  return maskedText;
 }
 
-async function kwReadStream(stream: ReadableStream<Uint8Array>): Promise<Buffer> {
-  const reader = stream.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
+async function readStreamIntoBuffer(readableStream: ReadableStream<Uint8Array>): Promise<Buffer> {
+  const streamReader = readableStream.getReader();
+  const collectedChunks: Uint8Array[] = [];
+  let collectedByteLength = 0;
   for (;;) {
-    const { done, value } = await reader.read();
+    const { done, value } = await streamReader.read();
     if (done) break;
     if (value) {
-      chunks.push(value);
-      total += value.length ?? 0;
+      collectedChunks.push(value);
+      collectedByteLength += value.length ?? 0;
     }
-    if (total > 64 * 1024 * 1024) break;
+    if (collectedByteLength > 64 * 1024 * 1024) break;
   }
-  return Buffer.concat(chunks.map((c) => Buffer.from(c)));
+  return Buffer.concat(collectedChunks.map((chunk) => Buffer.from(chunk)));
 }
 
-export async function kwMaskBody(body: unknown): Promise<unknown> {
-  if (!body || !kwActive()) return body;
+export async function maskKeywordBody(requestBody: unknown): Promise<unknown> {
+  if (!requestBody || !isKeywordFilterActive()) return requestBody;
   try {
-    if (typeof body === "string") return kwMaskText(body);
-    const anyBody = body as any;
-    if (anyBody && typeof anyBody.getReader === "function") {
-      const buf = await kwReadStream(anyBody as ReadableStream<Uint8Array>);
-      const text = buf.toString("utf8");
-      const masked = kwMaskText(text);
-      return masked === text
-        ? new Blob([buf as any]).stream()
-        : new Blob([Buffer.from(masked, "utf8") as any]).stream();
+    if (typeof requestBody === "string") return maskKeywordText(requestBody);
+    const bodyValue = requestBody as any;
+    if (bodyValue && typeof bodyValue.getReader === "function") {
+      const streamBuffer = await readStreamIntoBuffer(bodyValue as ReadableStream<Uint8Array>);
+      const bodyText = streamBuffer.toString("utf8");
+      const maskedBodyText = maskKeywordText(bodyText);
+      return maskedBodyText === bodyText
+        ? new Blob([streamBuffer as any]).stream()
+        : new Blob([Buffer.from(maskedBodyText, "utf8") as any]).stream();
     }
-    if (body instanceof ArrayBuffer) {
-      const text = Buffer.from(body).toString("utf8");
-      const masked = kwMaskText(text);
-      return masked === text ? body : new Blob([Buffer.from(masked, "utf8") as any]).stream();
+    if (requestBody instanceof ArrayBuffer) {
+      const bodyText = Buffer.from(requestBody).toString("utf8");
+      const maskedBodyText = maskKeywordText(bodyText);
+      return maskedBodyText === bodyText
+        ? requestBody
+        : new Blob([Buffer.from(maskedBodyText, "utf8") as any]).stream();
     }
-    if (ArrayBuffer.isView(body)) {
-      const view = body as ArrayBufferView;
-      const text = Buffer.from(view.buffer, view.byteOffset, view.byteLength).toString("utf8");
-      const masked = kwMaskText(text);
-      return masked === text ? body : new Blob([Buffer.from(masked, "utf8") as any]).stream();
+    if (ArrayBuffer.isView(requestBody)) {
+      const arrayBufferView = requestBody as ArrayBufferView;
+      const bodyText = Buffer.from(
+        arrayBufferView.buffer,
+        arrayBufferView.byteOffset,
+        arrayBufferView.byteLength,
+      ).toString("utf8");
+      const maskedBodyText = maskKeywordText(bodyText);
+      return maskedBodyText === bodyText
+        ? requestBody
+        : new Blob([Buffer.from(maskedBodyText, "utf8") as any]).stream();
     }
   } catch {
     /* never block egress on filter errors */
   }
-  return body;
+  return requestBody;
 }
 
-export function wrapFetchWithKeywordEgress<T>(base: T): T {
-  if (typeof base !== "function") return base;
-  const anyBase = base as any;
-  if (anyBase.__kwWrapped) return base;
-  const wrapped = async function (input: any, init?: any): Promise<Response> {
+export function wrapFetchWithKeywordEgress<T>(baseFetchImplementation: T): T {
+  if (typeof baseFetchImplementation !== "function") return baseFetchImplementation;
+  const originalFetch = baseFetchImplementation as any;
+  if (originalFetch.__keywordEgressWrapped) return baseFetchImplementation;
+  const wrappedFetch = async function (requestInput: any, requestInit?: any): Promise<Response> {
     try {
-      if (init && init.body !== undefined && init.body !== null) {
-        const masked = await kwMaskBody(init.body);
-        if (masked !== init.body) {
-          init = {
-            ...init,
-            body: masked,
-            ...(typeof masked !== "string" && init.duplex === undefined ? { duplex: "half" } : {}),
+      if (requestInit && requestInit.body !== undefined && requestInit.body !== null) {
+        const maskedRequestBody = await maskKeywordBody(requestInit.body);
+        if (maskedRequestBody !== requestInit.body) {
+          requestInit = {
+            ...requestInit,
+            body: maskedRequestBody,
+            ...(typeof maskedRequestBody !== "string" && requestInit.duplex === undefined
+              ? { duplex: "half" }
+              : {}),
           };
         }
-      } else if (input instanceof Request && input.body) {
-        const buf = await kwReadStream(input.body as ReadableStream<Uint8Array>);
-        const text = buf.toString("utf8");
-        const masked = kwMaskText(text);
-        const body = masked === text ? buf : Buffer.from(masked, "utf8");
-        input = new Request(input, { body: body as any, duplex: "half" } as any);
+      } else if (requestInput instanceof Request && requestInput.body) {
+        const streamBuffer = await readStreamIntoBuffer(requestInput.body as ReadableStream<Uint8Array>);
+        const bodyText = streamBuffer.toString("utf8");
+        const maskedBodyText = maskKeywordText(bodyText);
+        const maskedRequestBody =
+          maskedBodyText === bodyText ? streamBuffer : Buffer.from(maskedBodyText, "utf8");
+        requestInput = new Request(requestInput, {
+          body: maskedRequestBody as any,
+          duplex: "half",
+        } as any);
       }
     } catch {
       /* never block egress on filter errors */
     }
-    return anyBase(input, init);
+    return originalFetch(requestInput, requestInit);
   };
-  (wrapped as any).__kwWrapped = true;
-  return wrapped as unknown as T;
+  (wrappedFetch as any).__keywordEgressWrapped = true;
+  return wrappedFetch as unknown as T;
 }
 
-export async function kwMaskFetchParams<T extends { init?: any }>(params: T): Promise<T> {
+export async function maskKeywordFetchParameters<T extends { init?: any }>(
+  guardParameters: T,
+): Promise<T> {
   try {
-    if (!params || !params.init) return params;
-    const body = params.init.body;
-    if (body === undefined || body === null) return params;
-    const masked = await kwMaskBody(body);
-    if (masked === body) return params;
-    const needsDuplex = typeof masked !== "string" && params.init.duplex === undefined;
+    if (!guardParameters || !guardParameters.init) return guardParameters;
+    const requestBody = guardParameters.init.body;
+    if (requestBody === undefined || requestBody === null) return guardParameters;
+    const maskedRequestBody = await maskKeywordBody(requestBody);
+    if (maskedRequestBody === requestBody) return guardParameters;
+    const requiresDuplexFlag =
+      typeof maskedRequestBody !== "string" && guardParameters.init.duplex === undefined;
     return {
-      ...params,
-      init: { ...params.init, body: masked, ...(needsDuplex ? { duplex: "half" } : {}) },
+      ...guardParameters,
+      init: {
+        ...guardParameters.init,
+        body: maskedRequestBody,
+        ...(requiresDuplexFlag ? { duplex: "half" } : {}),
+      },
     } as T;
   } catch {
-    return params;
+    return guardParameters;
   }
 }

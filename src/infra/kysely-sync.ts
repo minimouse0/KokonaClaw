@@ -146,23 +146,23 @@ function executeCompiledSqliteQuerySync<Row>(
   firstRowOnly = false,
   parameters = compiledQuery.parameters as SQLInputValue[],
 ): QueryResult<Row> {
-  const __ocT0 = process.hrtime.bigint();
+  const sqlTraceStartNanoseconds = process.hrtime.bigint();
   try {
-    return __ocOrigExecuteCompiledSqliteQuerySync(db, compiledQuery, firstRowOnly, parameters);
+    return __originalExecuteCompiledSqliteQuerySync(db, compiledQuery, firstRowOnly, parameters);
   } finally {
-    const __ocMs = Number(process.hrtime.bigint() - __ocT0) / 1e6;
-    const __ocLimit = Number(process.env.OPENCLAW_SQL_TRACE_MS ?? 1000);
-    if (__ocLimit > 0 && __ocMs >= __ocLimit) {
-      const __ocSql = String(compiledQuery.sql).replace(/\s+/g, " ").slice(0, 500);
+    const elapsedMilliseconds = Number(process.hrtime.bigint() - sqlTraceStartNanoseconds) / 1e6;
+    const traceThresholdMilliseconds = Number(process.env.OPENCLAW_SQL_TRACE_MS ?? 1000);
+    if (traceThresholdMilliseconds > 0 && elapsedMilliseconds >= traceThresholdMilliseconds) {
+      const normalizedSqlText = String(compiledQuery.sql).replace(/\s+/g, " ").slice(0, 500);
       console.error(
-        "[sql-trace] " + __ocMs.toFixed(0) + "ms first=" + (firstRowOnly ? 1 : 0) +
-          " params=" + (parameters ? parameters.length : 0) + " sql=" + __ocSql,
+        "[sql-trace] " + elapsedMilliseconds.toFixed(0) + "ms first=" + (firstRowOnly ? 1 : 0) +
+          " params=" + (parameters ? parameters.length : 0) + " sql=" + normalizedSqlText,
       );
     }
   }
 }
 
-function __ocOrigExecuteCompiledSqliteQuerySync<Row>(
+function __originalExecuteCompiledSqliteQuerySync<Row>(
   db: DatabaseSync | PostgresSqlConnection,
   compiledQuery: CompiledQuery<Row>,
   firstRowOnly = false,

@@ -322,14 +322,14 @@ function rewriteRedirectInit(params: {
   };
 }
 
-import { kwMaskFetchParams } from "./kw-egress-filter.js";
+import { maskKeywordFetchParameters } from "./kw-egress-filter.js";
 
 export async function fetchWithSsrFGuard(params: GuardedFetchOptions): Promise<GuardedFetchResult> {
   const { managedProxyBypass: _ignoredManagedProxyBypass, ...publicParams } =
     params as GuardedFetchOptions & {
       managedProxyBypass?: unknown;
     };
-  return await fetchWithSsrFGuardInternal(await kwMaskFetchParams(publicParams as any));
+  return await fetchWithSsrFGuardInternal(await maskKeywordFetchParameters(publicParams as any));
 }
 
 export async function fetchConfiguredLocalOriginWithSsrFGuard({
@@ -338,7 +338,7 @@ export async function fetchConfiguredLocalOriginWithSsrFGuard({
   ...params
 }: GuardedFetchConfiguredLocalOriginOptions): Promise<GuardedFetchResult> {
   return await fetchWithSsrFGuardInternal(
-    await kwMaskFetchParams({
+    await maskKeywordFetchParameters({
       ...params,
       managedProxyBypass: {
         kind: "configured-local-origin",

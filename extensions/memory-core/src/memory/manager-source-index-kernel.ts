@@ -446,7 +446,7 @@ export class MemorySourceIndexKernel {
   private clear(pathname: string, source: MemorySource): void {
     this.deleteVectors(pathname, source);
     // PATCHED (doctor port 2026-12-18): also purge provenance/recall child rows for these chunks before deleting chunks.
-    const __orphanChunkIds = executeSqliteQuerySync(
+    const orphanChunkIdentifiers = executeSqliteQuerySync(
       this.database,
       getNodeSqliteKysely<SourceIndexDatabase>(this.database)
         .selectFrom("memory_index_chunks")
@@ -454,13 +454,13 @@ export class MemorySourceIndexKernel {
         .where("path", "=", pathname)
         .where("source", "=", source),
     ).rows.map((row) => row.id);
-    if (__orphanChunkIds.length > 0) {
+    if (orphanChunkIdentifiers.length > 0) {
       try {
         executeSqliteQuerySync(
           this.database,
           getNodeSqliteKysely<SourceIndexDatabase>(this.database)
             .deleteFrom("memory_index_chunk_provenance")
-            .where("chunk_id", "in", __orphanChunkIds),
+            .where("chunk_id", "in", orphanChunkIdentifiers),
         );
       } catch {
         // child table may be absent on older schemas; keep clear() non-fatal
@@ -470,7 +470,7 @@ export class MemorySourceIndexKernel {
           this.database,
           getNodeSqliteKysely<SourceIndexDatabase>(this.database)
             .deleteFrom("memory_index_chunk_recall_metadata")
-            .where("chunk_id", "in", __orphanChunkIds),
+            .where("chunk_id", "in", orphanChunkIdentifiers),
         );
       } catch {
         // child table may be absent on older schemas; keep clear() non-fatal
