@@ -322,12 +322,14 @@ function rewriteRedirectInit(params: {
   };
 }
 
+import { kwMaskFetchParams } from "./kw-egress-filter.js";
+
 export async function fetchWithSsrFGuard(params: GuardedFetchOptions): Promise<GuardedFetchResult> {
   const { managedProxyBypass: _ignoredManagedProxyBypass, ...publicParams } =
     params as GuardedFetchOptions & {
       managedProxyBypass?: unknown;
     };
-  return await fetchWithSsrFGuardInternal(publicParams);
+  return await fetchWithSsrFGuardInternal(await kwMaskFetchParams(publicParams as any));
 }
 
 export async function fetchConfiguredLocalOriginWithSsrFGuard({
@@ -335,14 +337,16 @@ export async function fetchConfiguredLocalOriginWithSsrFGuard({
   allowPodmanHostGatewayLinkLocal,
   ...params
 }: GuardedFetchConfiguredLocalOriginOptions): Promise<GuardedFetchResult> {
-  return await fetchWithSsrFGuardInternal({
-    ...params,
-    managedProxyBypass: {
-      kind: "configured-local-origin",
-      baseUrl: configuredLocalOriginBaseUrl,
-      ...(allowPodmanHostGatewayLinkLocal === true ? { allowPodmanHostGatewayLinkLocal } : {}),
-    },
-  });
+  return await fetchWithSsrFGuardInternal(
+    await kwMaskFetchParams({
+      ...params,
+      managedProxyBypass: {
+        kind: "configured-local-origin",
+        baseUrl: configuredLocalOriginBaseUrl,
+        ...(allowPodmanHostGatewayLinkLocal === true ? { allowPodmanHostGatewayLinkLocal } : {}),
+      },
+    } as any),
+  );
 }
 
 async function fetchWithSsrFGuardInternal(

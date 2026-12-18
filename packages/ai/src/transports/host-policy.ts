@@ -5,6 +5,7 @@ import {
   type AiTransportHost,
   type ModelFetchOptions,
 } from "../host.js";
+import { wrapFetchWithKeywordEgress } from "./kw-egress-filter.js";
 
 export function buildGuardedModelFetch(
   model: Model,
@@ -13,12 +14,12 @@ export function buildGuardedModelFetch(
 ): typeof fetch {
   const host = getAiTransportHost();
   if (options !== undefined) {
-    return host.buildModelFetch(model, timeoutMs, options) ?? globalThis.fetch;
+    return wrapFetchWithKeywordEgress(host.buildModelFetch(model, timeoutMs, options) ?? globalThis.fetch);
   }
   if (timeoutMs !== undefined) {
-    return host.buildModelFetch(model, timeoutMs) ?? globalThis.fetch;
+    return wrapFetchWithKeywordEgress(host.buildModelFetch(model, timeoutMs) ?? globalThis.fetch);
   }
-  return host.buildModelFetch(model) ?? globalThis.fetch;
+  return wrapFetchWithKeywordEgress(host.buildModelFetch(model) ?? globalThis.fetch);
 }
 
 export function buildManagedModelFetch(
@@ -35,7 +36,7 @@ export function buildManagedModelFetch(
   if (!fetcher) {
     throw new Error("The embedding host requires a managed provider transport");
   }
-  return fetcher;
+  return wrapFetchWithKeywordEgress(fetcher);
 }
 
 export function resolveProviderEndpoint(model: { baseUrl?: string }): { endpointClass: string } {
