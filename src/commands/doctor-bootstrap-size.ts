@@ -13,6 +13,7 @@ import { resolveBootstrapContextForDiagnostics } from "../agents/bootstrap-files
 import {
   resolveBootstrapMaxChars,
   resolveBootstrapTotalMaxChars,
+  resolveUserBootstrapMaxChars,
   USER_BOOTSTRAP_MAX_CHARS,
 } from "../agents/embedded-agent-helpers/bootstrap.js";
 import type { OpenClawConfig } from "../config/types.openclaw.js";
@@ -47,6 +48,7 @@ export async function collectBootstrapFileSize(
 ) {
   const bootstrapMaxChars = resolveBootstrapMaxChars(cfg, agentId);
   const bootstrapTotalMaxChars = resolveBootstrapTotalMaxChars(cfg, agentId);
+  const userBootstrapMaxChars = resolveUserBootstrapMaxChars(cfg, agentId);
   const { bootstrapFiles, contextFiles } = await resolveBootstrapContextForDiagnostics({
     workspaceDir,
     config: cfg,
@@ -56,6 +58,7 @@ export async function collectBootstrapFileSize(
     files: buildBootstrapInjectionStats({ bootstrapFiles, injectedFiles: contextFiles }),
     bootstrapMaxChars,
     bootstrapTotalMaxChars,
+    userBootstrapMaxChars,
   });
   return {
     bootstrapTotalMaxChars,

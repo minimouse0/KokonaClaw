@@ -12,6 +12,7 @@ import { resolveModelContextTokenProjection } from "../../agents/context.js";
 import {
   resolveBootstrapMaxChars,
   resolveBootstrapTotalMaxChars,
+  resolveUserBootstrapMaxChars,
 } from "../../agents/embedded-agent-helpers/bootstrap.js";
 import { estimateMessageChars } from "../../agents/embedded-agent-runner/tool-result-char-estimator.js";
 import { findModelInCatalog } from "../../agents/model-catalog-lookup.js";
@@ -541,6 +542,7 @@ export async function buildContextReply(params: HandleCommandsParams): Promise<R
     ),
     bootstrapMaxChars,
     bootstrapTotalMaxChars,
+    userBootstrapMaxChars: resolveUserBootstrapMaxChars(params.cfg, sessionAgentId),
   });
   const truncatedBootstrapFiles = bootstrapAnalysis.truncatedFiles;
   const perFile = truncatedBootstrapFiles.filter((file) =>

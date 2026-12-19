@@ -8,10 +8,11 @@ import type {
   BootstrapPromptWarningMode,
   BootstrapTruncationCause,
 } from "./bootstrap-budget.types.js";
+import { DEFAULT_USER_BOOTSTRAP_MAX_CHARS } from "./embedded-agent-helpers/bootstrap-limits.js";
 import {
   resolveBootstrapMaxChars,
   resolveBootstrapTotalMaxChars,
-  USER_BOOTSTRAP_MAX_CHARS,
+  resolveUserBootstrapMaxChars,
 } from "./embedded-agent-helpers/bootstrap.js";
 import type { EmbeddedContextFile } from "./embedded-agent-helpers/context-file.js";
 import type { WorkspaceBootstrapFile } from "./workspace.js";
@@ -86,15 +87,20 @@ function normalizePositiveLimit(value: number): number {
   return Math.floor(value);
 }
 
-function effectiveBootstrapFileLimit(name: string, bootstrapMaxChars: number): number {
+function effectiveBootstrapFileLimit(
+  name: string,
+  bootstrapMaxChars: number,
+  userBootstrapMaxChars: number = DEFAULT_USER_BOOTSTRAP_MAX_CHARS,
+): number {
   return name.toLowerCase() === "user.md"
-    ? Math.min(bootstrapMaxChars, USER_BOOTSTRAP_MAX_CHARS)
+    ? Math.min(bootstrapMaxChars, userBootstrapMaxChars)
     : bootstrapMaxChars;
 }
 
 export function isFixedUserCapFile(file: { name: string; effectiveFileLimit: number }): boolean {
   return (
-    file.name.toLowerCase() === "user.md" && file.effectiveFileLimit === USER_BOOTSTRAP_MAX_CHARS
+    file.name.toLowerCase() === "user.md" &&
+    file.effectiveFileLimit <= DEFAULT_USER_BOOTSTRAP_MAX_CHARS
   );
 }
 
@@ -154,15 +160,21 @@ export function analyzeBootstrapBudget(params: {
   files: BootstrapInjectionStat[];
   bootstrapMaxChars: number;
   bootstrapTotalMaxChars: number;
+  userBootstrapMaxChars?: number;
 }) {
   const bootstrapMaxChars = normalizePositiveLimit(params.bootstrapMaxChars);
   const bootstrapTotalMaxChars = normalizePositiveLimit(params.bootstrapTotalMaxChars);
+  const userBootstrapMaxChars = params.userBootstrapMaxChars ?? DEFAULT_USER_BOOTSTRAP_MAX_CHARS;
   const nearLimitRatio = DEFAULT_BOOTSTRAP_NEAR_LIMIT_RATIO;
   let rawChars = 0;
   let injectedChars = 0;
   let remainingTotalChars = bootstrapTotalMaxChars;
   const files = params.files.map((file) => {
-    const effectiveFileLimit = effectiveBootstrapFileLimit(file.name, bootstrapMaxChars);
+    const effectiveFileLimit = effectiveBootstrapFileLimit(
+      file.name,
+      bootstrapMaxChars,
+      userBootstrapMaxChars,
+    );
     const availableTotalChars = remainingTotalChars;
     remainingTotalChars = Math.max(0, remainingTotalChars - file.injectedChars);
     if (file.missing) {
@@ -214,6 +226,7 @@ export function buildBootstrapBudgetState(params: {
     files: params.files,
     bootstrapMaxChars,
     bootstrapTotalMaxChars,
+    userBootstrapMaxChars: resolveUserBootstrapMaxChars(params.config, params.agentId),
   });
   const signature = buildBootstrapTruncationSignature(bootstrapAnalysis);
   let seenSignatures = normalizeUniqueTrimmedStringList(params.seenSignatures);

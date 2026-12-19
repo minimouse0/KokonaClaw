@@ -79,6 +79,7 @@ export const AgentDefaultsBaseSchema = z.strictObject({
     .optional(),
   bootstrapMaxChars: z.number().int().positive().optional(),
   bootstrapTotalMaxChars: z.number().int().positive().optional(),
+  userBootstrapMaxChars: z.number().int().positive().optional(),
   experimental: z
     .strictObject({
       decisionAssistance: z.boolean().optional(),

@@ -180,6 +180,8 @@ export const MODEL_FIELD_HELP: Record<string, string> = {
     "Max characters of each workspace bootstrap file injected into the system prompt before truncation (default: 20000).",
   "agents.defaults.bootstrapTotalMaxChars":
     "Max total characters across all injected workspace bootstrap files (default: 60000).",
+  "agents.defaults.userBootstrapMaxChars":
+    "Max characters of the personal USER.md bootstrap file for this agent (default: 4000). Previously a fixed cap that bootstrapMaxChars could not raise; now configurable.",
   "agents.defaults.experimental":
     "Experimental agent-default flags. Keep these off unless you are intentionally testing a preview surface.",
   "agents.defaults.experimental.decisionAssistance":

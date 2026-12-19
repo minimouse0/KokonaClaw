@@ -5,11 +5,14 @@ import { pruneMapToMaxSize } from "../../infra/map-size.js";
 import { sliceUtf16Safe, truncateUtf16Safe } from "../../utils.js";
 import { resolveAgentConfig } from "../agent-scope.js";
 import type { WorkspaceBootstrapFile } from "../workspace.js";
-import { DEFAULT_BOOTSTRAP_MAX_CHARS } from "./bootstrap-limits.js";
+import {
+  DEFAULT_BOOTSTRAP_MAX_CHARS,
+  DEFAULT_USER_BOOTSTRAP_MAX_CHARS,
+} from "./bootstrap-limits.js";
 import type { EmbeddedContextFile } from "./context-file.js";
 
 const DEFAULT_BOOTSTRAP_TOTAL_MAX_CHARS = 60_000;
-export const USER_BOOTSTRAP_MAX_CHARS = 4_000;
+export const USER_BOOTSTRAP_MAX_CHARS = DEFAULT_USER_BOOTSTRAP_MAX_CHARS;
 const MIN_BOOTSTRAP_FILE_BUDGET_CHARS = 64;
 const BOOTSTRAP_HEAD_RATIO = 0.75;
 const BOOTSTRAP_TAIL_RATIO = 0.25;
@@ -41,7 +44,7 @@ type PolicyDigestCandidate = { text: string; highPriority: boolean };
 function resolveBootstrapCharLimit(
   cfg: OpenClawConfig | undefined,
   agentId: string | null | undefined,
-  key: "bootstrapMaxChars" | "bootstrapTotalMaxChars",
+  key: "bootstrapMaxChars" | "bootstrapTotalMaxChars" | "userBootstrapMaxChars",
   fallback: number,
 ): number {
   const raw =
@@ -67,6 +70,18 @@ export function resolveBootstrapTotalMaxChars(
     agentId,
     "bootstrapTotalMaxChars",
     DEFAULT_BOOTSTRAP_TOTAL_MAX_CHARS,
+  );
+}
+
+export function resolveUserBootstrapMaxChars(
+  cfg?: OpenClawConfig,
+  agentId?: string | null,
+): number {
+  return resolveBootstrapCharLimit(
+    cfg,
+    agentId,
+    "userBootstrapMaxChars",
+    DEFAULT_USER_BOOTSTRAP_MAX_CHARS,
   );
 }
 
@@ -288,9 +303,11 @@ export function buildBootstrapContextFiles(
     warn?: (message: string, dedupeKey?: string) => void;
     maxChars?: number;
     totalMaxChars?: number;
+    userMaxChars?: number;
   },
 ): EmbeddedContextFile[] {
   const maxChars = opts?.maxChars ?? DEFAULT_BOOTSTRAP_MAX_CHARS;
+  const userMaxChars = opts?.userMaxChars ?? DEFAULT_USER_BOOTSTRAP_MAX_CHARS;
   const totalMaxChars = Math.max(
     1,
     Math.floor(opts?.totalMaxChars ?? Math.max(maxChars, DEFAULT_BOOTSTRAP_TOTAL_MAX_CHARS)),
@@ -333,7 +350,7 @@ export function buildBootstrapContextFiles(
     }
     const fileBudget =
       file.name?.toLowerCase() === USER_BOOTSTRAP_FILENAME.toLowerCase()
-        ? Math.min(maxChars, USER_BOOTSTRAP_MAX_CHARS)
+        ? Math.min(maxChars, userMaxChars)
         : maxChars;
     const fileMaxChars = Math.max(1, Math.min(fileBudget, remainingTotalChars));
     if (file.personalUser && (file.content ?? "").trimEnd().length > fileMaxChars) {
@@ -379,6 +396,7 @@ export function buildBootstrapContextForFiles(
   return buildBootstrapContextFiles(bootstrapFiles, {
     maxChars: resolveBootstrapMaxChars(params.config, params.agentId),
     totalMaxChars: resolveBootstrapTotalMaxChars(params.config, params.agentId),
+    userMaxChars: resolveUserBootstrapMaxChars(params.config, params.agentId),
     warn: params.warn,
   });
 }
